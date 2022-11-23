@@ -1,4 +1,4 @@
-import { Client, GatewayIntentBits } from "discord.js"
+import { Client, GatewayIntentBits,Collection } from "discord.js"
 import { EventEmitter, once } from 'events'
 
 export class DiscordController extends EventEmitter {
@@ -8,10 +8,12 @@ export class DiscordController extends EventEmitter {
   discordReady: boolean = false
   lastEmbedUpdate: Date = new Date()
   embedUpdateLock: Lock = new Lock()
+  commands: Collection;
   constructor(name: string, token: string, channel: string) {
     super()
     this.idName = name
     this.channel = channel
+    this.commands = new Collection()
     this.client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildEmojisAndStickers] })
     this.client.login(token)
     this.client.on('ready', () => {
@@ -27,9 +29,10 @@ export class DiscordController extends EventEmitter {
         
       } else if (interaction.isModalSubmit()) {
         
+      }else if (interaction.isCommand()){
+
       }
     })
-    
 
   
 }
