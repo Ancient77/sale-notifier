@@ -1,0 +1,9 @@
+node_modules
+dist
+nmp-cache
+config/**
+!config/.gitkeep
+.env
+logs
+nmp-cache**
+queue-speed**
