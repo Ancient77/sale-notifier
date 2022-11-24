@@ -1,36 +1,58 @@
-import { Db, MongoClient, Collection } from "mongodb";
+import { Db, MongoClient, Collection, ObjectId } from "mongodb";
+
+// should this be promise based?
 
 
+let url = "mongodb://127.0.0.1:27017"
+let client = new MongoClient(url, {
 
-export class MongoConnection {
-    client: MongoClient
-    url: string
-    database: Db
-    users: UserCollection
-    constructor(dbName: string) {
-        this.url = "mongodb://127.0.0.1:27017"
-        this.client = new MongoClient(this.url, {
+})
+let database = client.db('sale-notifier')
 
-        })
-        this.database = this.client.db(dbName)
-        //this.client.connect()
-        this.users = new UserCollection(this.database, 'users')
-    }
+
+interface User{
+    discordUserId:string
+    notifyOn:Array<ObjectId>
+}
+interface Skin{
+    name:string
+    championName:string //index by this
+    championId:number
+    itemId:number
+    iconURL:string
+    prices:Array<{price:number,currency:"IP" | "RP",discount:number} | null>
+    sale:{startDate:Date,prices:Array<{price:number,currency:"IP" | "RP",discount:number} | null>}
 }
 
-class UserCollection {
-    database: Db
-    collection: Collection
-    constructor(database: Db, collectionName: string) {
-        this.database = database
-        this.collection = this.database.collection(collectionName)
-    }
+export class UserCollectionDatabase{
+    collection = database.collection('users')
+
     private createUser(discordUserId: string) {
-        this.collection.insertOne({
+        return this.collection.insertOne({
             "discordUserId": discordUserId,
             "notifyOn": [] //might want to point to a skin with a ID
         })
     }
+    private async doesUserExist(discordUserId:string):Promise<boolean> {
+            return (await this.collection.findOne({"discordUserId":discordUserId},{projection:{_id:0}})  != null)     //I hope projections work if I just exclude the _id
+    }
+     async addNotify(discordUserId:string,skinName:string){
+        if(!this.doesUserExist(discordUserId)){
+            await this.createUser(discordUserId)
+        }    
+        //TODO
+    }
+    async removeNotify(discordUserId:string,skinName:string){
+        if(!this.doesUserExist(discordUserId)){
+            await this.createUser(discordUserId)
+        }
+        //TODO
+}
 
 }
 
+export class SkinCollectionDatabase{
+    collection = database.collection('skins')
+
+
+}

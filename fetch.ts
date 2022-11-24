@@ -1,0 +1,1 @@
+let url = 'https://www.mingweisamuel.com/lcu-schema/lcu/catalog.json'
