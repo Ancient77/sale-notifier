@@ -1,7 +1,7 @@
 import { Db, MongoClient, Collection, ObjectId } from "mongodb";
 
 // should this be promise based?
-
+// should maybe watch the skin collection to see new changes
 
 let url = "mongodb://127.0.0.1:27017"
 let client = new MongoClient(url, {
@@ -40,6 +40,7 @@ export class UserCollectionDatabase{
         if(!this.doesUserExist(discordUserId)){
             await this.createUser(discordUserId)
         }    
+        this.collection.updateOne({"discordUserId":discordUserId},{ $push: {        }})
         //TODO
     }
     async removeNotify(discordUserId:string,skinName:string){
@@ -53,6 +54,10 @@ export class UserCollectionDatabase{
 
 export class SkinCollectionDatabase{
     collection = database.collection('skins')
-
-
+    getObjectId(skinName:string){
+        return this.collection.findOne({name:skinName},{projection:{_id:1}})
+    }
+    getSkinByID(objectId:ObjectId){
+        return this.collection.find(objectId) //this returns cursor?
+    }
 }
