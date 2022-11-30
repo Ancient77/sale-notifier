@@ -1,6 +1,7 @@
 import { Client, GatewayIntentBits,Collection } from "discord.js"
 import { EventEmitter, once } from 'events'
 
+
 export class DiscordController extends EventEmitter {
   idName: string
   channel: string
@@ -8,7 +9,7 @@ export class DiscordController extends EventEmitter {
   discordReady: boolean = false
   lastEmbedUpdate: Date = new Date()
   embedUpdateLock: Lock = new Lock()
-  commands: Collection;
+  commands: Collection<any,any>; //!!
   constructor(name: string, token: string, channel: string) {
     super()
     this.idName = name
