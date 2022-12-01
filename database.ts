@@ -17,36 +17,58 @@ export class User {
         this.notifyOn = notifyOn
     }
 }
+export class Champion{
+    name:string
+    id:number
+    prices:{cost:number,currency:"RP" | "IP",discount:number}[] | [null]
+    constructor(offer:Offer){
+        this.name = offer.localizations.en_US.name
+        this.id = offer.itemId
+        this.prices = offer.prices as unknown as Array<{ cost: number, currency: "RP" | "IP", discount: number }> | [null]
+    }
+}
 
 export class Skin {
     name: string
     championId: number // this cant be null on a skin (I think) //TODO replace with objectid of the champion in the database
+    championObjectId!:ObjectId
     itemId: number
     iconURL: string
-    prices: Array<{ price: number, currency: "IP" | "RP", discount: number } | null>
+    prices: Array<{ cost: number, currency: "RP", discount: number }> | [null] //skin can only be sold for ap and they are never null? yes can have a empty array but this is kinda false ig
     releaseDate:string
-    constructor(skinOffer: Offer) {
+    private constructor(skinOffer: Offer) {
         this.name = skinOffer.localizations.en_US.name
         this.championId = parseInt(skinOffer.tags!.find(x => x.startsWith('champions'))!.split('_')[1]) //find the first tag which mentions champion and split it
         this.itemId = skinOffer.itemId
         this.iconURL = skinOffer.iconUrl //this is not a full address
-        this.prices = skinOffer.prices
+        this.prices = skinOffer.prices as unknown as Array<{ cost: number, currency: "RP", discount: number }> | [null] //typescript being weird not letting me tell it its right so changing type to unknown first?
         this.releaseDate = skinOffer.releaseDate
+    }
+    static async createAsync(skinOffer: Offer) {
+        const me = new Skin(skinOffer)
+        me.championObjectId = await ChampionDatabase.getObjectIdByChampionId(me.championId)
+        return me
     }
 }
 /**
  * Chromas need to be created Async since its waiting for the objectid of the main skin
  */
-export class Chroma extends Skin {
+export class Chroma  {
     subInventoryType = "RECOLOR";
-    mainSkin!: ObjectId
+    mainSkin!: ObjectId | null
+    name:string
     private constructor(skinOffer: Offer) {
-        super(skinOffer)
+        this.name = skinOffer.localizations.en_US.name
 
     }
     static async createAsync(skinOffer: Offer) {
-        const me = new Chroma(skinOffer)
-        me.mainSkin = await SkinCollectionDatabase.getObjectIdByItemId(skinOffer.itemRequirements!.find(x => x.inventoryType === "CHAMPION_SKIN")!.itemId)
+        let me = new Chroma(skinOffer)
+        if(skinOffer.itemRequirements!.find(x => x.inventoryType === "CHAMPION_SKIN") != undefined){
+            me.mainSkin = await SkinCollectionDatabase.getObjectIdByItemId(skinOffer.itemRequirements!.find(x => x.inventoryType === "CHAMPION_SKIN")!.itemId)
+        }else{
+            me.mainSkin = null
+        }
+        
         return me
     }
 }
@@ -83,10 +105,10 @@ export let SkinCollectionDatabase = {
         return (await this.collection.findOne({ "name": skinName }, { projection: { _id: 1 } }))!._id
     },
     async getObjectIdByItemId(itemID: number) {
-        return (await this.collection.findOne({ "itemID": itemID }, { projection: { _id: 1 } }))!._id
+        return (await this.collection.findOne({ "itemId": itemID }, { projection: { _id: 1 } }))!._id
     },
-    getSkinByID(objectId: ObjectId) {
-        return this.collection.find(objectId).explain()
+    getSkinByID(objectId: ObjectId):Promise<Skin> {
+        return this.collection.find(objectId).next().then(x => x as unknown as Skin)
     },
     async doesSkinExist(skinName: string) {
         return (await this.collection.findOne({ "name": skinName }, { projection: { _id: 0 } }) != null)     //I hope projections work if I just exclude the _id
@@ -94,6 +116,12 @@ export let SkinCollectionDatabase = {
     async storeSkin(skin: Skin) {
         if (!(await this.doesSkinExist(skin.name))) {
             return this.collection.insertOne(skin)
+        }else{
+            let skinObject = await this.getSkinByID(await this.getObjectIdByItemId(skin.itemId))
+            if(skinObject.prices.length == 0 || skin.prices.length == 0) return
+            if(skinObject.prices[0]!.cost != skin.prices[0]!.cost){
+                return await this.collection.updateOne({"name":skin.name},{$set: {prices:skin.prices}})
+            }
         }
     }
 }
@@ -103,7 +131,7 @@ export let ChromaCollectionDatabase = {
         return this.collection.findOne({ name: chromaName }, { projection: { _id: 1 } })
     },
     getChromaByID(objectId: ObjectId) {
-        return this.collection.find(objectId).explain
+        return this.collection.find(objectId) //cursor
     },
     async doesChromaExist(chromaName: string): Promise<boolean> {
         return (await this.collection.findOne({ "name": chromaName }, { projection: { _id: 0 } }) != null)     //I hope projections work if I just exclude the _id
@@ -117,13 +145,15 @@ export let ChromaCollectionDatabase = {
 export let JsonStorageDatabase = {
     collection : database.collection('json-storage'),
     async storeJson(json: object) {
-        let lastJson = await this.getLastByDate().explain().then(x => x.json)
-        if (lastJson == json) return
+        let lastJson = await this.getLastByDate().next()
+        
+        if (lastJson &&JSON.stringify(lastJson.json) == JSON.stringify(json)) return false
         let jsonWithDate = {
             time: Date.now(),
             json: json
         }
-        return this.collection.insertOne(jsonWithDate)
+        this.collection.insertOne(jsonWithDate)
+        return true
     },
     getLastByDate() {
         return this.collection.find({}).sort({ "time": -1 }).limit(1)
@@ -131,12 +161,19 @@ export let JsonStorageDatabase = {
 }
 
 export let ChampionDatabase = {
-    collection : database.collection('champions'),
+    _collection : database.collection('champions'),
     async doesChampionExist(championName: string): Promise<boolean> {
-        return (await this.collection.findOne({ "name": championName }, { projection: { _id: 0 } }) != null)     //I hope projections work if I just exclude the _id
+        return (await this._collection.findOne({ "name": championName }, { projection: { _id: 0 } }) != null)     //I hope projections work if I just exclude the _id
     },
     async storeChampion(champion:Champion) {
         if (await this.doesChampionExist(champion.name)) return
-        return this.collection.insertOne(champion)
+
+        return this._collection.insertOne(champion)
+    },
+    async getObjectIdByName(championName: string) {
+        return (await this._collection.findOne({ name: championName }, { projection: { _id: 1 } }))!._id
+    },
+    async getObjectIdByChampionId(championId: number) {
+        return (await this._collection.findOne({ id: championId }, { projection: { _id: 1 } }))!._id
     },
 }

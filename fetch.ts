@@ -1,4 +1,4 @@
-import { Skin, Chroma, SkinCollectionDatabase, ChromaCollectionDatabase, JsonStorageDatabase } from './database';
+import { Skin, Chroma, SkinCollectionDatabase, ChromaCollectionDatabase, JsonStorageDatabase, ChampionDatabase, Champion } from './database';
 
 
 //some thing are null or they can be something else
@@ -7,7 +7,7 @@ export interface Offer {
     bundled: null
     iconUrl: string //"https://d392eissrffsyf.cloudfront.net/storeImages/bundles/33300067.png"
     inactiveDate: null
-    inventoryType: "AUGMENT" | "BOOST" | "CHAMPION_SKIN"
+    inventoryType: "AUGMENT" | "BOOST" | "CHAMPION_SKIN" | "CHAMPION"
     itemId: number //11500
     itemInstanceId: string//"844e16b5-9b92-4cad-9a36-5542545d2435"
     itemRequirements: null | Array<{"inventoryType":string,"itemId":number}>
@@ -21,7 +21,7 @@ export interface Offer {
     maxQuantity: number//1
     metadata: null
     offerId: string//"49717a3f-430c-4ee2-9560-5146f3e80202"
-    prices: Array<any>//[],
+    prices: Array<{cost:number,currency:"IP" | "RP", discount:number}> | [null]//[],
     releaseDate: string//"2018-07-27T07:00:00+00:00"
     sale: null,
     subInventoryType: "RECOLOR" | null //"RECOLOR" | 
@@ -38,24 +38,25 @@ export async function fetchOffers() {
 
     return offerArray
 }
-/**
- * I should think about populating champions first etc. since it might want to point to a Object id and it doesnt exist yet
- */
-async function parseData(data: Array<Offer>) {
-    JsonStorageDatabase.storeJson(data)
-    data.forEach(async offer =>{
-        if(offer.inventoryType === "CHAMPION_SKIN"){
-            if(offer.subInventoryType != "RECOLOR"){
-                SkinCollectionDatabase.storeSkin(new Skin(offer))
-            }else{
-                ChromaCollectionDatabase.storeChroma(await Chroma.createAsync(offer)) 
-            }
-           
-        }
-    })
-}
 
-async function main() {
-    parseData(await fetchOffers())
+export async function populateChampion(data: Array<Offer>) {
+    for (const offer of data) {
+        if(offer.inventoryType === "CHAMPION"){
+            await ChampionDatabase.storeChampion(new Champion(offer))
+       }
+    }    
 }
-main()
+export async function populateSkins(data: Array<Offer>) {
+    for (const offer of data) {
+        if(offer.inventoryType === "CHAMPION_SKIN" && offer.subInventoryType === null){
+            await SkinCollectionDatabase.storeSkin(await Skin.createAsync(offer))
+       }
+    }
+}
+export async function populateChromas(data: Array<Offer>) {
+    for (const offer of data) {
+        if(offer.inventoryType === "CHAMPION_SKIN" && offer.subInventoryType === "RECOLOR"){
+            await ChromaCollectionDatabase.storeChroma(await Chroma.createAsync(offer)) 
+        }
+    }
+}
