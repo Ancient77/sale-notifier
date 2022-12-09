@@ -1,5 +1,7 @@
 import { fetchOffers, populateChampion, populateChromas, populateSkins } from "./fetch";
 import { JsonStorageDatabase } from './database';
+import dotenv from 'dotenv'
+dotenv.config()
 
 async function main() {
     let offers = await fetchOffers()

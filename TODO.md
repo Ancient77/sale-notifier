@@ -8,7 +8,6 @@ Frontend:
     angular website with email 
     telegram
 
-chromas are trying to find a skin by name and add their object id to themselves, but what if the skin doesn't exist yet
 aggregation / pipeline to make things faster
 need to implement watch 
 also default price can change

@@ -24,15 +24,9 @@ export class DiscordController extends EventEmitter {
     this.client.on('error',(err) =>{console.error(err)})
     this.client.on('interactionCreate', async interaction => {
       if (interaction.channelId !== channel) return
-      if (interaction.isButton()) {
-        
-      } else if (interaction.isChatInputCommand()) {
-        
-      } else if (interaction.isModalSubmit()) {
-        
-      }else if (interaction.isCommand()){
-
-      }
+      if (interaction.isChatInputCommand()) {
+        interaction.reply("hey")
+      } 
     })
 
   

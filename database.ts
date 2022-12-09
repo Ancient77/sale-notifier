@@ -30,7 +30,7 @@ export class Champion{
 
 export class Skin {
     name: string
-    championId: number // this cant be null on a skin (I think) //TODO replace with objectid of the champion in the database
+    championId: number 
     championObjectId!:ObjectId
     itemId: number
     iconURL: string
@@ -57,9 +57,12 @@ export class Chroma  {
     subInventoryType = "RECOLOR";
     mainSkin!: ObjectId | null
     name:string
+    prices: Array<{ cost: number, currency: "RP" | "IP", discount: number }> | [null]
+    releaseData:string
     private constructor(skinOffer: Offer) {
         this.name = skinOffer.localizations.en_US.name
-
+        this.prices = skinOffer.prices
+        this.releaseData = skinOffer.releaseDate
     }
     static async createAsync(skinOffer: Offer) {
         let me = new Chroma(skinOffer)
@@ -95,6 +98,12 @@ export let UserCollectionDatabase = {
         }
         let skinObjectId = await SkinCollectionDatabase.getObjectIdByName(skinName)
         this.collection.updateOne({ "discordUserId": discordUserId }, { $pull: { notifyOn:  skinObjectId  } })
+    },
+    async notifyUsers(skinObjectId:ObjectId){
+
+        this.collection.find({ notifyOn: skinObjectId }).forEach(x  => {
+            
+        }) //TODO discord.sendNotifyMessage(id)
     }
 
 }
@@ -123,15 +132,21 @@ export let SkinCollectionDatabase = {
                 return await this.collection.updateOne({"name":skin.name},{$set: {prices:skin.prices}})
             }
         }
+    },
+    getAll(){
+        return this.collection.find({})
+    },
+    getAllForChamp(championID:number){
+        return this.collection.find({championId:championID}) //might want to create index / find by objectid
     }
 }
 export let ChromaCollectionDatabase = {
     collection: database.collection('chromas'),
-    getObjectId(chromaName: string) {
-        return this.collection.findOne({ name: chromaName }, { projection: { _id: 1 } })
+    async getObjectId(chromaName: string) {
+        return (await this.collection.findOne({ name: chromaName }, { projection: { _id: 1 } }))!._id
     },
     getChromaByID(objectId: ObjectId) {
-        return this.collection.find(objectId) //cursor
+        return this.collection.find(objectId).next().then(x => x as unknown as Chroma)
     },
     async doesChromaExist(chromaName: string): Promise<boolean> {
         return (await this.collection.findOne({ "name": chromaName }, { projection: { _id: 0 } }) != null)     //I hope projections work if I just exclude the _id
@@ -139,6 +154,12 @@ export let ChromaCollectionDatabase = {
     async storeChroma(chroma: Chroma) {
         if (!(await this.doesChromaExist(chroma.name))) {
             return this.collection.insertOne(chroma)
+        }else{
+            let chromaObject = await this.getChromaByID(await this.getObjectId(chroma.name))
+            if(chromaObject.prices.length == 0 || chroma.prices.length == 0) return
+            if(chromaObject.prices[0]!.cost != chroma.prices[0]!.cost){
+                return await this.collection.updateOne({"name":chroma.name},{$set: {prices:chroma.prices}})
+            }
         }
     }
 }
@@ -175,5 +196,8 @@ export let ChampionDatabase = {
     },
     async getObjectIdByChampionId(championId: number) {
         return (await this._collection.findOne({ id: championId }, { projection: { _id: 1 } }))!._id
+    },
+    getAll(){
+        return this._collection.find({})
     },
 }
