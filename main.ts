@@ -1,6 +1,7 @@
 import { fetchOffers, populateChampion, populateChromas, populateSkins } from "./fetch";
 import { JsonStorageDatabase } from './database';
 import dotenv from 'dotenv'
+import { DiscordController } from './discord/discord';
 dotenv.config()
 
 async function main() {
@@ -18,6 +19,6 @@ async function main() {
         })
 
     })
-
+    let discordClient = new DiscordController(process.env.TOKEN!)
 }
 main() 

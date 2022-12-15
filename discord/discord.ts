@@ -1,20 +1,21 @@
-import { Client, GatewayIntentBits,Collection } from "discord.js"
+import { Client, GatewayIntentBits, Collection, AutocompleteInteraction } from 'discord.js';
 import { EventEmitter, once } from 'events'
+import { commands } from './slashCommand';
 
 
 export class DiscordController extends EventEmitter {
-  idName: string
-  channel: string
+  idName: string | undefined
+  channel: string | undefined
   client: Client
   discordReady: boolean = false
   lastEmbedUpdate: Date = new Date()
-  embedUpdateLock: Lock = new Lock()
-  commands: Collection<any,any>; //!!
-  constructor(name: string, token: string, channel: string) {
+  
+  //commands: Collection<any,any>; //!!
+  constructor( token: string, name?: string,channel?: string) {
     super()
     this.idName = name
     this.channel = channel
-    this.commands = new Collection()
+    //this.commands = new Collection()
     this.client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildEmojisAndStickers] })
     this.client.login(token)
     this.client.on('ready', () => {
@@ -23,11 +24,15 @@ export class DiscordController extends EventEmitter {
     })
     this.client.on('error',(err) =>{console.error(err)})
     this.client.on('interactionCreate', async interaction => {
-      if (interaction.channelId !== channel) return
+      //if (interaction.channelId !== channel) return
       if (interaction.isChatInputCommand()) {
         interaction.reply("hey")
       } 
+      if(interaction.isAutocomplete()){
+        await commands.autocomplete(interaction)
+      }
     })
+    
 
   
 }
