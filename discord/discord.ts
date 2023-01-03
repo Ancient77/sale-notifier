@@ -26,7 +26,7 @@ export class DiscordController extends EventEmitter {
     this.client.on('interactionCreate', async interaction => {
       //if (interaction.channelId !== channel) return
       if (interaction.isChatInputCommand()) {
-        interaction.reply("hey")
+        await commands.execute(interaction)
       } 
       if(interaction.isAutocomplete()){
         await commands.autocomplete(interaction)

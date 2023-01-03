@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "main": "index.js",
   "license": "MIT",
+  "scripts": {
+    "build": "tsc&&node dist/main.js"
+  },
   "dependencies": {
     "@types/node": "^18.11.9",
     "discord.js": "^14.6.0",

@@ -86,14 +86,15 @@ export let UserCollectionDatabase = {
         return (await this.collection.findOne({ "discordUserId": discordUserId }, { projection: { _id: 0 } }) != null)     //I hope projections work if I just exclude the _id
     },
     async addNotify(discordUserId: string, skinName: string) {
-        if (!this._doesUserExist(discordUserId)) {
-            await this._createUser(discordUserId)
+        if (!(await this._doesUserExist(discordUserId))) {
+            console.log(await this._createUser(discordUserId))
         }
         let skinObjectId = await SkinCollectionDatabase.getObjectIdByName(skinName)
-        this.collection.updateOne({ "discordUserId": discordUserId }, { $push: { notifyOn:  skinObjectId  } })
+        console.log(skinObjectId)
+        console.log(await this.collection.updateOne({ "discordUserId": discordUserId }, { $push: { notifyOn:  skinObjectId  } }))
     },
     async removeNotify(discordUserId: string, skinName: string) {
-        if (!this._doesUserExist(discordUserId)) {
+        if (!(await this._doesUserExist(discordUserId))) {
             await this._createUser(discordUserId)
         }
         let skinObjectId = await SkinCollectionDatabase.getObjectIdByName(skinName)
